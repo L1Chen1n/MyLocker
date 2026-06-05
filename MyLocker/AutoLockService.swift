@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import AppKit
+import CoreGraphics
 
 // MARK: - 锁屏服务
 @MainActor
@@ -29,6 +30,10 @@ final class AutoLockService: ObservableObject {
         let now = Date()
         guard now.timeIntervalSince(lastLockTimestamp) > lockCooldown else { return }
 
+        // 如果系统层级的屏幕已经锁定了（无论是本 App 锁的还是用户手动锁的），
+        // 就不再重复执行锁屏命令，也不计入 lockCount。
+        guard !isScreenCurrentlyLocked() else { return }
+
         isExecutingLock = true
         lastLockTimestamp = now
         lastLockTime = now
@@ -41,6 +46,12 @@ final class AutoLockService: ObservableObject {
         isExecutingLock = false
     }
 
+
+    /// 通过 CoreGraphics 会话信息判断屏幕是否已锁定（登录窗口激活状态）
+    private func isScreenCurrentlyLocked() -> Bool {
+        guard let sessionInfo = CGSessionCopyCurrentDictionary() as NSDictionary? else { return false }
+        return sessionInfo["CGSSessionScreenIsLocked"] as? Bool ?? false
+    }
 
     func togglePause() {
         isPaused.toggle()
